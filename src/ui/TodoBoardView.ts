@@ -98,6 +98,8 @@ export interface TodoBoardActions {
   openTaskInCodexApp?(task: BoardTask): Promise<void>;
   openTaskInKcwork?(task: BoardTask): Promise<void>;
   isKcworkEnabled(): boolean;
+  openTaskInAntigravity(task: BoardTask): Promise<void>;
+  isAntigravityEnabled(): boolean;
   getTaskSourceApp(): TaskSourceApp;
   canOpenTaskSource(): boolean;
   openTaskSource(target: BoardTaskWpsTarget): Promise<void>;
@@ -667,6 +669,18 @@ export class TodoBoardView extends ItemView {
       );
       openKcworkButton.addEventListener("click", () => {
         void this.openTaskInKcwork(task);
+      });
+    }
+
+    if (this.actions.isAntigravityEnabled()) {
+      const button = createTaskIconButton(
+        actions,
+        "sparkles",
+        `用 Antigravity 打开：${titleText}`,
+        "用 Antigravity 打开"
+      );
+      button.addEventListener("click", () => {
+        void this.actions.openTaskInAntigravity(task);
       });
     }
 

@@ -4,6 +4,7 @@
   "terminalApp": "obsidian",
   "taskSourceApp": "wps",
   "enableKcworkApp": false,
+  "enableAntigravityApp": false,
   "codexCliPath": "codex",
   "defaultTaskStatus": "todo",
   "autoValidate": true,

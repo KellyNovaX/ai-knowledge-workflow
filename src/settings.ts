@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: AiKnowledgeWorkflowSettings = {
   terminalApp: TerminalApp.Obsidian,
   taskSourceApp: TaskSourceApp.Wps,
   enableKcworkApp: false,
+  enableAntigravityApp: false,
   codexCliPath: DEFAULT_CODEX_CLI_PATH,
   customCliPath: DEFAULT_CUSTOM_CLI_COMMAND,
   defaultTaskStatus: TaskStatus.Todo,
@@ -71,7 +72,7 @@ export interface SettingsHostPlugin extends Plugin {
   settings: AiKnowledgeWorkflowSettings;
   saveSettings(): Promise<void>;
   refreshTaskSourceViews(): Promise<void>;
-  refreshKcworkViews(): Promise<void>;
+  refreshDesktopLauncherViews(): Promise<void>;
 }
 
 export class AiKnowledgeWorkflowSettingTab extends PluginSettingTab {
@@ -131,9 +132,22 @@ export class AiKnowledgeWorkflowSettingTab extends PluginSettingTab {
         toggle.setValue(this.plugin.settings.enableKcworkApp).onChange(async (value) => {
           this.plugin.settings.enableKcworkApp = value;
           await this.plugin.saveSettings();
-          await this.plugin.refreshKcworkViews();
+          await this.plugin.refreshDesktopLauncherViews();
         })
       );
+
+    if (Platform.isMacOS) {
+      new Setting(containerEl)
+        .setName("Antigravity 桌面入口")
+        .setDesc("在任务和项目卡片显示桌面端按钮。点击后打开应用并复制工作目录，添加项目文件夹时可粘贴路径。")
+        .addToggle((toggle) =>
+          toggle.setValue(this.plugin.settings.enableAntigravityApp).onChange(async (value) => {
+            this.plugin.settings.enableAntigravityApp = value;
+            await this.plugin.saveSettings();
+            await this.plugin.refreshDesktopLauncherViews();
+          })
+        );
+    }
 
     new Setting(containerEl)
       .setName("Terminal app")

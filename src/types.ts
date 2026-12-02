@@ -129,6 +129,7 @@ export interface AiKnowledgeWorkflowSettings {
   terminalApp: TerminalApp;
   taskSourceApp: TaskSourceApp;
   enableKcworkApp: boolean;
+  enableAntigravityApp: boolean;
   codexCliPath: string;
   customCliPath: string;
   defaultTaskStatus: TaskStatus;

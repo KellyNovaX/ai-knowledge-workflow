@@ -94,6 +94,8 @@ AI Knowledge Workflow 已有 Obsidian 社区目录公开展示页，客户端搜
 
 使用 KCwork 时，先在插件设置中开启 **显示 KCwork 打开入口**。点击任务或项目卡片上的 KCwork 图标后，在 KCwork 新建会话，选择 **在项目中工作** → **选择其他目录**。在选目录窗口按 **⌘⇧G**、**⌘V**、回车，再点击 **打开**。需要引用文件时，在 KCwork 用 `@` 菜单手动选中。插件不会创建会话或发送消息。
 
+在 macOS 上可开启 **Antigravity 桌面入口**。点击任务或项目卡片上的 Antigravity 按钮会打开 Antigravity 桌面端，并复制对应的工作目录。在 Antigravity 中添加项目文件夹时，按 **⌘⇧G** 再粘贴路径即可。插件不会替你创建项目、开启会话或发送提示词。Google 另提供独立的 [Antigravity CLI（`agy`）](https://antigravity.google/docs/getting-started?tab=cli)，使用桌面入口不需要安装它。
+
 在文件列表中双击文件，可用系统默认程序打开（包括 Markdown、TXT、PDF 等）；单击仍按 Obsidian 原有方式打开，文件夹仍可正常展开和收起。右键菜单也提供 **Open with system default app**。
 
 默认不会修改 Terminal 插件配置或强制调整侧栏和标签布局。

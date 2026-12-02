@@ -13,6 +13,8 @@ export interface ProjectViewActions {
   openProjectInCodex(project: ProjectCardEntry): Promise<void>;
   openProjectInKcwork(project: ProjectCardEntry): Promise<void>;
   isKcworkEnabled(): boolean;
+  openProjectInAntigravity(project: ProjectCardEntry): Promise<void>;
+  isAntigravityEnabled(): boolean;
   openProjectInCustomCli(project: ProjectCardEntry): Promise<void>;
 }
 
@@ -210,6 +212,11 @@ export class ProjectView extends ItemView {
     if (this.actions.isKcworkEnabled()) {
       this.renderActionButton(actions, "KCwork", "layout-panel-left", project, () =>
         this.actions.openProjectInKcwork(project)
+      );
+    }
+    if (this.actions.isAntigravityEnabled()) {
+      this.renderActionButton(actions, "Antigravity", "sparkles", project, () =>
+        this.actions.openProjectInAntigravity(project)
       );
     }
     this.renderActionButton(actions, "Custom CLI", "terminal", project, () =>

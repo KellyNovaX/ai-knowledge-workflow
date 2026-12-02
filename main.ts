@@ -63,6 +63,7 @@ import { SkillActionId, SkillActions } from "./src/skills/SkillActions";
 import { AiWorkspaceLauncher } from "./src/workspace/AiWorkspaceLauncher";
 import { openCodexAppForProject, openCodexAppForTask, openCodexAppWithPrompt } from "./src/workspace/CodexAppLauncher";
 import { openKcworkForFile } from "./src/workspace/KcworkAppLauncher";
+import { openAntigravityApp } from "./src/workspace/AntigravityAppLauncher";
 import { DefaultAppOpener } from "./src/workspace/DefaultAppOpener";
 import { canOpenTaskSource, openTaskSource, TaskSourceOpenMode } from "./src/workspace/TaskSourceOpener";
 import { askTextNoteName, TextNoteModalResultKind } from "./src/ui/TextNoteModal";
@@ -87,6 +88,7 @@ const settingsSchema = z.object({
   provider: z.nativeEnum(ModelProviderType).catch(DEFAULT_SETTINGS.provider),
   taskSourceApp: z.nativeEnum(TaskSourceApp).catch(DEFAULT_SETTINGS.taskSourceApp),
   enableKcworkApp: z.boolean().catch(DEFAULT_SETTINGS.enableKcworkApp),
+  enableAntigravityApp: z.boolean().catch(DEFAULT_SETTINGS.enableAntigravityApp),
   terminalApp: z.unknown().transform(normalizeTerminalApp),
   codexCliPath: z.string().catch(DEFAULT_SETTINGS.codexCliPath),
   customCliPath: z.string().catch(DEFAULT_SETTINGS.customCliPath),
@@ -562,6 +564,8 @@ export default class AiKnowledgeWorkflowPlugin extends Plugin {
       openTaskInAgent: async (task: BoardTask) => this.openTaskInAgent(task),
       openTaskInCodexApp: async (task: BoardTask) => this.openTaskInCodexApp(task),
       openTaskInKcwork: async (task: BoardTask) => this.openTaskInKcwork(task),
+      openTaskInAntigravity: async (task: BoardTask) => this.openTaskInAntigravity(task),
+      isAntigravityEnabled: () => this.settings.enableAntigravityApp && Platform.isMacOS,
       isKcworkEnabled: () => this.settings.enableKcworkApp && Platform.isMacOS,
       getTaskSourceApp: () => this.settings.taskSourceApp,
       canOpenTaskSource: () => canOpenTaskSource(this.settings.taskSourceApp),
@@ -587,6 +591,9 @@ export default class AiKnowledgeWorkflowPlugin extends Plugin {
       openFaq: async () => this.activateFaq(),
       openProjectInCodex: async (project: ProjectCardEntry) => this.openProjectInCodex(project),
       openProjectInKcwork: async (project: ProjectCardEntry) => this.openProjectInKcwork(project),
+      openProjectInAntigravity: async (project: ProjectCardEntry) =>
+        this.handoffToAntigravity(this.resolveProjectWorkspacePath(project.path)),
+      isAntigravityEnabled: () => this.settings.enableAntigravityApp && Platform.isMacOS,
       isKcworkEnabled: () => this.settings.enableKcworkApp && Platform.isMacOS,
       openProjectInCustomCli: async (project: ProjectCardEntry) => this.openProjectInCustomCli(project)
     };
@@ -790,6 +797,36 @@ export default class AiKnowledgeWorkflowPlugin extends Plugin {
     }
   }
 
+  private async openTaskInAntigravity(task: BoardTask): Promise<void> {
+    const target = this.resolveTaskAgentTarget(task);
+    if (!(this.app.vault.getAbstractFileByPath(target.filePath) instanceof TFile)) {
+      new Notice(`任务入口文件不存在：${target.filePath}`);
+      return;
+    }
+    await this.handoffToAntigravity(target.workspacePath
+      ? this.resolveProjectWorkspacePath(target.workspacePath)
+      : this.getConfiguredVaultRoot());
+  }
+
+  private async handoffToAntigravity(absoluteWorkspacePath: string): Promise<void> {
+    if (this.aiWorkspaceLaunchInProgress) {
+      new Notice("AI workspace is already opening.");
+      return;
+    }
+
+    this.aiWorkspaceLaunchInProgress = true;
+    try {
+      await openAntigravityApp(absoluteWorkspacePath);
+      new Notice("Antigravity 已打开，工作目录已复制。");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      new Notice(`打开 Antigravity 失败：${message}`);
+      console.error("AI Knowledge: Open Antigravity failed", error);
+    } finally {
+      this.aiWorkspaceLaunchInProgress = false;
+    }
+  }
+
   private async openProjectInCodex(project: ProjectCardEntry): Promise<void> {
     try {
       await openCodexAppForProject({ absoluteWorkspacePath: this.resolveProjectWorkspacePath(project.path) });
@@ -883,7 +920,7 @@ export default class AiKnowledgeWorkflowPlugin extends Plugin {
     }
   }
 
-  async refreshKcworkViews(): Promise<void> {
+  async refreshDesktopLauncherViews(): Promise<void> {
     await this.refreshTaskSourceViews();
     for (const leaf of this.app.workspace.getLeavesOfType(PROJECT_VIEW_TYPE)) {
       if (leaf.view instanceof ProjectView) {
