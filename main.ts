@@ -816,8 +816,8 @@ export default class AiKnowledgeWorkflowPlugin extends Plugin {
 
     this.aiWorkspaceLaunchInProgress = true;
     try {
-      await openAntigravityApp(absoluteWorkspacePath);
-      new Notice("Antigravity 已打开，工作目录已复制。");
+      const project = await openAntigravityApp(absoluteWorkspacePath);
+      new Notice(`Antigravity 已选中项目：${project}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       new Notice(`打开 Antigravity 失败：${message}`);

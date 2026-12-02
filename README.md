@@ -99,7 +99,7 @@ Double-click a file in the file explorer to open it with the system default app,
 
 By default, the plugin does not modify the Terminal plugin's configuration or force changes to sidebar and tab layouts.
 
-On macOS, enable **Antigravity 桌面入口** (show Antigravity launch buttons) to open Antigravity from a task or project card and copy its workspace path. In Antigravity's folder picker, press **⌘⇧G** and paste the path. The launcher does not create projects, start conversations, or send prompts. Google's separate [Antigravity CLI (`agy`)](https://antigravity.google/docs/getting-started?tab=cli) is not required for the desktop launcher.
+On macOS, enable **Antigravity 桌面入口** (show Antigravity launch buttons) to select the card's directory in Antigravity. The launcher creates a project for a new directory or selects the existing project for that directory. The success notice shows the project selected in the conversation. Allow Accessibility and System Events automation for Obsidian when prompted. Google's separate [Antigravity CLI (`agy`)](https://antigravity.google/docs/getting-started?tab=cli) is not required for the desktop launcher.
 
 ## Privacy, network use, and local file access
 

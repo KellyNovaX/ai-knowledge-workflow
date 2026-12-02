@@ -1,0 +1,151 @@
+ObjC.import("Cocoa");
+ObjC.import("ApplicationServices");
+
+function attribute(element, name) {
+  if (!element) return null;
+  const result = Ref();
+  return $.AXUIElementCopyAttributeValue(element, $(name), result) === 0
+    ? ObjC.castRefToObject(result[0]) : null;
+}
+
+function value(element, name) {
+  const result = attribute(element, name);
+  return result ? ObjC.unwrap(result) : "";
+}
+
+function children(element, key) {
+  const items = attribute(element, key || "AXChildren");
+  const result = [];
+  if (items) for (let i = 0; i < items.count; i++) result.push(items.objectAtIndex(i));
+  return result;
+}
+
+function find(element, predicate) {
+  if (!element) return null;
+  if (predicate(element)) return element;
+  // Native folder listings can contain thousands of unrelated files.
+  if (["AXMenuBar", "AXBrowser", "AXOutline"].includes(value(element, "AXRole"))) return null;
+  for (const child of children(element)) {
+    const match = find(child, predicate);
+    if (match) return match;
+  }
+  return null;
+}
+
+function waitFor(read, step, seconds) {
+  const deadline = Date.now() + (seconds || 10) * 1000;
+  do {
+    const result = read();
+    if (result) return result;
+    delay(0.2);
+  } while (Date.now() < deadline);
+  throw Error("未能确认" + step + "，请检查 Antigravity 当前窗口。");
+}
+
+function button(element, names) {
+  return find(element, e => ["AXButton", "AXPopUpButton"].includes(value(e, "AXRole")) &&
+    [value(e, "AXTitle"), value(e, "AXDescription")].some(s => names.includes(s)));
+}
+
+function byId(element, id) {
+  return find(element, e => value(e, "AXIdentifier") === id);
+}
+
+function press(element) {
+  if (!element || $.AXUIElementPerformAction(element, $("AXPress")) !== 0)
+    throw Error("无法操作 Antigravity 当前控件。");
+}
+
+function setText(element, text) {
+  if ($.AXUIElementSetAttributeValue(element, $("AXValue"), $(text)) !== 0)
+    throw Error("无法填写目录或项目名称。");
+}
+
+function run(argv) {
+  const [folder, folderName, alternateName] = argv;
+  if (!$.AXIsProcessTrusted()) throw Error("请在系统设置 → 隐私与安全性 → 辅助功能中允许 Obsidian，然后重试。");
+  const app = waitFor(() => {
+    const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("com.google.antigravity");
+    return apps.count ? apps.firstObject : null;
+  }, "Antigravity 已启动");
+  const root = $.AXUIElementCreateApplication(app.processIdentifier);
+  $.AXUIElementSetAttributeValue(root, $("AXManualAccessibility"), $.kCFBooleanTrue);
+  const windows = () => children(root, "AXWindows");
+  const mainWindow = () => windows().find(w => value(w, "AXTitle") === "Antigravity");
+  const picker = () => windows().find(w => value(w, "AXTitle") === "Open workspace");
+  const main = waitFor(mainWindow, "Antigravity 主窗口");
+  if (picker()) throw Error("请先完成或关闭 Antigravity 已打开的目录选择窗口，再重试。");
+  const createMenu = ["Create New Project", "Add Workspace"];
+  const start = waitFor(() => button(main, createMenu) || button(main, ["Toggle Sidebar"]), "项目菜单");
+  if (!button(main, createMenu)) press(start);
+  if (!button(main, ["New Project"])) press(waitFor(() => button(main, createMenu), "新建项目菜单"));
+
+  let menuPressed = false, addPressed = false;
+  const dialog = waitFor(() => {
+    const panel = picker();
+    if (panel) return panel;
+    const next = !menuPressed && button(main, ["New Project"]);
+    if (next) { press(next); menuPressed = true; }
+    const add = !addPressed && button(main, ["Add Folder"]);
+    if (add) { press(add); addPressed = true; }
+    return null;
+  }, "本机目录选择框");
+
+  const events = Application("System Events");
+  app.activateWithOptions(2);
+  $.AXUIElementPerformAction(dialog, $("AXRaise"));
+  waitFor(() => app.active && value(attribute(root, "AXFocusedWindow"), "AXTitle") === "Open workspace", "目录窗口焦点");
+  events.keystroke("g", {using: ["command down", "shift down"]});
+  const field = waitFor(() => byId(dialog, "PathTextField"), "前往文件夹输入框");
+  setText(field, folder.endsWith("/") ? folder : folder + "/");
+  // The Go To sheet exposes the resolved suggestion's full path as its AX identifier.
+  waitFor(() => byId(dialog, folder), "完整目录路径");
+  if (!app.active || value(attribute(root, "AXFocusedUIElement"), "AXIdentifier") !== "PathTextField")
+    throw Error("目录输入框失去焦点，请重试。");
+  events.keyCode(36);
+  waitFor(() => !byId(dialog, "PathTextField") &&
+    (folder === "/" || value(byId(dialog, "where popup"), "AXValue") === folderName), "所选目录");
+  press(byId(dialog, "OKButton"));
+  waitFor(() => !picker(), "关闭目录选择框");
+
+  let expectedName = folderName, reused = false, named = false, advanced = false;
+  // Allow the picker result to reach the renderer before inspecting the previous conversation.
+  delay(0.4);
+  return waitFor(() => {
+    const existing = button(main, ["Use Existing"]);
+    if (existing) {
+      if (!reused) {
+        const description = find(main, e => {
+          const text = value(e, "AXValue");
+          return typeof text === "string" && text.includes(" already exists for this folder.");
+        });
+        const match = description && /^Project (.+?) already exists for this folder\./.exec(value(description, "AXValue"));
+        expectedName = match ? match[1] : "";
+        press(existing);
+        reused = true;
+      }
+      return null;
+    }
+    const create = button(main, ["Create"]);
+    if (create) {
+      if (!named) {
+        const input = find(main, e => value(e, "AXRole") === "AXTextField" &&
+          value(e, "AXPlaceholderValue") === "Enter project name...");
+        if (!input) return null;
+        setText(input, alternateName);
+        if (!value(create, "AXEnabled")) return null;
+        press(create);
+        expectedName = alternateName;
+        named = true;
+      }
+      return null;
+    }
+    const next = addPressed && button(main, ["Next"]);
+    if (next) { if (!advanced) { press(next); advanced = true; } return null; }
+    const prefix = "Select project, current: ";
+    const selected = find(main, e => value(e, "AXDescription").startsWith(prefix));
+    const name = value(selected, "AXDescription").slice(prefix.length);
+    if (!name || name === "No Project") return null;
+    return (!expectedName || name === expectedName || name.startsWith(expectedName + " (")) && name;
+  }, "会话选中的项目", 15);
+}

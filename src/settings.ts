@@ -139,7 +139,7 @@ export class AiKnowledgeWorkflowSettingTab extends PluginSettingTab {
     if (Platform.isMacOS) {
       new Setting(containerEl)
         .setName("Antigravity 桌面入口")
-        .setDesc("在任务和项目卡片显示桌面端按钮。点击后打开应用并复制工作目录，添加项目文件夹时可粘贴路径。")
+        .setDesc("点击任务或项目卡片上的按钮，按工作目录创建或选中桌面端项目。首次使用需允许辅助功能及系统事件自动化。")
         .addToggle((toggle) =>
           toggle.setValue(this.plugin.settings.enableAntigravityApp).onChange(async (value) => {
             this.plugin.settings.enableAntigravityApp = value;
